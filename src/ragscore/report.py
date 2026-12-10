@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from pathlib import Path
@@ -98,7 +99,7 @@ def render_markdown_report(report: EvalReport) -> str:
             lines.append("**Claim diagnostics:**")
             for verdict in res.failing_claims:
                 lines.append(
-                    f"- `score={verdict.score:.2f}` -> \"{verdict.claim}\" -- {verdict.reason}"
+                    f'- `score={verdict.score:.2f}` -> "{verdict.claim}" -- {verdict.reason}'
                 )
             lines.append("")
 
@@ -127,6 +128,42 @@ def render_markdown_report(report: EvalReport) -> str:
 
     lines.append("")
     return "\n".join(lines)
+
+
+def export_failures_csv(report: EvalReport, csv_path: str | Path) -> Path:
+    """Write one row per unsupported claim for human triage and labeling."""
+    target = Path(csv_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "sample_id",
+        "sample_index",
+        "question",
+        "answer",
+        "claim",
+        "reason",
+        "claim_score",
+        "sample_overall",
+        "sample_passed",
+    ]
+    with target.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for result in report.results:
+            for verdict in result.failing_claims:
+                writer.writerow(
+                    {
+                        "sample_id": result.sample_id,
+                        "sample_index": result.index,
+                        "question": result.sample.question,
+                        "answer": result.sample.answer,
+                        "claim": verdict.claim,
+                        "reason": verdict.reason,
+                        "claim_score": f"{verdict.score:.4f}",
+                        "sample_overall": f"{result.scores.overall:.4f}",
+                        "sample_passed": str(result.passed).lower(),
+                    }
+                )
+    return target
 
 
 def write_report(report: EvalReport, out_dir: str | Path) -> tuple[Path, Path]:

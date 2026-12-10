@@ -12,7 +12,7 @@ from ragscore.evaluator import evaluate_dataset
 from ragscore.io import load_samples
 from ragscore.judge import OpenAICompatibleJudge
 from ragscore.models import EvalReport
-from ragscore.report import write_report
+from ragscore.report import export_failures_csv, write_report
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -79,6 +79,12 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Custom OpenAI-compatible API base URL when --llm-judge is enabled.",
     )
+    eval_parser.add_argument(
+        "--export-failures",
+        type=Path,
+        default=None,
+        help="Optional path to write unsupported claims as CSV for labeling.",
+    )
     return parser
 
 
@@ -132,6 +138,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 judge=judge,
             )
             md_path, json_path = write_report(report, args.out)
+            if args.export_failures is not None:
+                export_failures_csv(report, args.export_failures)
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1

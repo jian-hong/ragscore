@@ -45,7 +45,8 @@ def _default_transport(
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8")
-            return json.loads(raw)
+            parsed: dict[str, Any] = json.loads(raw)
+            return parsed
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:300]
         raise RuntimeError(f"LLM judge HTTP {exc.code}: {detail}") from exc
@@ -88,9 +89,7 @@ class OpenAICompatibleJudge:
         transport: TransportFn | None = None,
     ) -> None:
         resolved_key = (
-            api_key
-            or os.environ.get("RAGSCORE_API_KEY")
-            or os.environ.get("OPENAI_API_KEY")
+            api_key or os.environ.get("RAGSCORE_API_KEY") or os.environ.get("OPENAI_API_KEY")
         )
         if not resolved_key:
             raise ValueError(
@@ -155,9 +154,7 @@ class OpenAICompatibleJudge:
             "and 'reason' (short string)."
         )
         user_prompt = (
-            f"Question:\n{question}\n\n"
-            f"Contexts:\n{formatted_ctx}\n\n"
-            f"Claims:\n{formatted_claims}"
+            f"Question:\n{question}\n\nContexts:\n{formatted_ctx}\n\nClaims:\n{formatted_claims}"
         )
 
         data = self._complete_json(system_prompt, user_prompt)

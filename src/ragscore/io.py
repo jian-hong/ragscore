@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import ValidationError
 
@@ -36,10 +36,13 @@ def load_samples(source: str | Path | Iterable[Mapping[str, Any]] | Any) -> list
             raise FileNotFoundError(f"Dataset path does not exist: {path}")
 
         if path.is_dir():
-            from datasets import load_from_disk
+            from datasets import load_from_disk  # type: ignore[import-untyped]
 
             hf_ds = load_from_disk(str(path))
-            return _parse_records(hf_ds, str(path))
+            return _parse_records(
+                cast("Iterable[Mapping[str, Any]]", hf_ds),
+                str(path),
+            )
 
         suffix = path.suffix.lower()
         try:
@@ -81,9 +84,15 @@ def load_samples(source: str | Path | Iterable[Mapping[str, Any]] | Any) -> list
 
     # Duck-typed support for HuggingFace datasets.Dataset without eager import overhead
     if hasattr(source, "column_names") and hasattr(source, "__iter__"):
-        return _parse_records(source, "datasets.Dataset")
+        return _parse_records(
+            cast("Iterable[Mapping[str, Any]]", source),
+            "datasets.Dataset",
+        )
 
-    if isinstance(source, Iterable):
-        return _parse_records(source, "iterable")
+    if isinstance(source, Iterable) and not isinstance(source, (str, bytes)):
+        return _parse_records(
+            cast("Iterable[Mapping[str, Any]]", source),
+            "iterable",
+        )
 
     raise TypeError(f"Unsupported dataset source type: {type(source).__name__}")

@@ -14,6 +14,7 @@ from ragscore.metrics import (
 )
 from ragscore.models import (
     AggregateScores,
+    ClaimVerdict,
     EvalReport,
     EvalSample,
     SampleResult,
@@ -35,7 +36,7 @@ def evaluate_sample(
     if judge is not None:
         raw_claims = [c for c in split_claims(sample.answer) if not is_abstention(c)]
         if not raw_claims and abstained:
-            verdicts = []
+            verdicts: list[ClaimVerdict] = []
             faithfulness = 1.0
         elif not raw_claims:
             verdicts = []
@@ -86,9 +87,7 @@ def evaluate_sample(
 
     has_failing_claims = any(not verdict.supported for verdict in verdicts)
     passed = (
-        not has_failing_claims
-        and scores.faithfulness >= threshold
-        and scores.overall >= threshold
+        not has_failing_claims and scores.faithfulness >= threshold and scores.overall >= threshold
     )
 
     return SampleResult(

@@ -10,7 +10,7 @@ import pytest
 from ragscore.cli import main
 from ragscore.evaluator import evaluate_dataset
 from ragscore.models import EvalSample
-from ragscore.report import render_markdown_report
+from ragscore.report import export_failures_csv, render_markdown_report
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,6 +35,40 @@ def test_markdown_report_highlights_failing_claims_and_ascii_clean() -> None:
     assert "## Failing Claims" in markdown
     assert "\u2014" not in markdown
     assert "\u2013" not in markdown
+
+
+def test_export_failures_csv_writes_claim_rows(tmp_path: Path) -> None:
+    samples = [
+        EvalSample(
+            id="csv-1",
+            question="When did Apollo 11 land?",
+            contexts=["Apollo 11 landed on July 20, 1969."],
+            answer="Apollo 11 landed in 1972.",
+        )
+    ]
+    report = evaluate_dataset(samples, dataset_source="csv-test")
+    csv_path = export_failures_csv(report, tmp_path / "failures.csv")
+    lines = csv_path.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) >= 2
+    assert "claim" in lines[0]
+    assert "1972" in lines[1]
+
+
+def test_cli_export_failures_flag(tmp_path: Path) -> None:
+    csv_path = tmp_path / "failed.csv"
+    exit_code = main(
+        [
+            "eval",
+            str(REPO_ROOT / "data" / "sample.jsonl"),
+            "--out",
+            str(tmp_path / "report"),
+            "--export-failures",
+            str(csv_path),
+        ]
+    )
+    assert exit_code == 0
+    assert csv_path.is_file()
+    assert "claim" in csv_path.read_text(encoding="utf-8")
 
 
 def test_cli_eval_writes_markdown_and_json_outputs(
@@ -118,8 +152,30 @@ def test_multiline_answer_blockquote_and_repeated_claim_highlighting() -> None:
     assert md.count("**[UNSUPPORTED: Mars base Alpha opened in 1972]**") == 2
 
 
+def test_python_m_module_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    import runpy
+    import sys
+
+    argv = sys.argv
+    sys.argv = ["ragscore", "--version"]
+    try:
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_module("ragscore", run_name="__main__", alter_sys=True)
+        assert exc.value.code == 0
+        assert "ragscore" in capsys.readouterr().out
+    finally:
+        sys.argv = argv
+
+
 def test_docs_have_no_em_dashes() -> None:
-    for doc_name in ("README.md", "CONTRIBUTING.md", "ROADMAP.md"):
+    for doc_name in (
+        "README.md",
+        "CONTRIBUTING.md",
+        "ROADMAP.md",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "SECURITY.md",
+    ):
         doc_path = REPO_ROOT / doc_name
         if doc_path.exists():
             content = doc_path.read_text(encoding="utf-8")

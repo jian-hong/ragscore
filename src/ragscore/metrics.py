@@ -164,8 +164,7 @@ def check_claim_against_contexts(
         reason = f"Supported by context[{best_idx}] (overlap={final_score:.2f})."
     else:
         reason = (
-            f"Insufficient lexical support in retrieved contexts "
-            f"(max overlap={final_score:.2f})."
+            f"Insufficient lexical support in retrieved contexts (max overlap={final_score:.2f})."
         )
 
     return ClaimVerdict(
@@ -258,8 +257,10 @@ def score_context_precision(
         return 0.0
 
     q_toks = set(content_tokens(question, drop_question_words=True))
-    reference_text = gold if (gold and gold.strip()) else (
-        answer if (answer and not is_abstention(answer)) else question
+    reference_text = (
+        gold
+        if (gold and gold.strip())
+        else (answer if (answer and not is_abstention(answer)) else question)
     )
     ref_toks = set(content_tokens(reference_text, drop_question_words=True))
     if not ref_toks:

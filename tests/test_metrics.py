@@ -20,8 +20,7 @@ def test_faithfulness_fully_supported_multi_claim() -> None:
         "Version 0.9.0 was first released in February 1991."
     ]
     answer = (
-        "Guido van Rossum conceived Python at CWI. "
-        "Version 0.9.0 was released in February 1991."
+        "Guido van Rossum conceived Python at CWI. Version 0.9.0 was released in February 1991."
     )
     score, verdicts = score_faithfulness(answer, contexts)
     assert score == 1.0
@@ -71,9 +70,7 @@ def test_faithfulness_negation_flip_contradiction() -> None:
 
 
 def test_faithfulness_subordinate_negation_not_false_positive() -> None:
-    contexts = [
-        "Python 0.9.0 was released by Guido van Rossum in 1991, not in 1985."
-    ]
+    contexts = ["Python 0.9.0 was released by Guido van Rossum in 1991, not in 1985."]
     score, verdicts = score_faithfulness(
         "Python 0.9.0 was released by Guido van Rossum in 1991.",
         contexts,
@@ -116,9 +113,7 @@ def test_faithfulness_empty_contexts() -> None:
 
 
 def test_groundedness_distinguishes_full_partial_and_ungrounded() -> None:
-    contexts = [
-        "Adenine pairs with thymine via 2 hydrogen bonds in double-stranded DNA."
-    ]
+    contexts = ["Adenine pairs with thymine via 2 hydrogen bonds in double-stranded DNA."]
     full = score_groundedness(
         "Adenine pairs with thymine via 2 hydrogen bonds in double-stranded DNA.",
         contexts,
@@ -229,9 +224,7 @@ def test_answer_relevancy_context_bridged_short_entity() -> None:
 
 
 def test_comma_grouped_numbers_percentages_and_initials_handling() -> None:
-    contexts = [
-        "1. J. R. R. Tolkien published The Hobbit with 1,000 copies sold and 50% reserved."
-    ]
+    contexts = ["1. J. R. R. Tolkien published The Hobbit with 1,000 copies sold and 50% reserved."]
     score, verdicts = score_faithfulness(
         "1. J. R. R. Tolkien published The Hobbit with 1000 copies sold and 50% reserved.",
         contexts,
