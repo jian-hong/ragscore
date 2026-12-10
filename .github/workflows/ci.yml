@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: Offline Test & Lint (Python ${{ matrix.python-version }})
+    name: Lint, typecheck, test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -34,13 +34,20 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Lint with ruff
-        run: ruff check src tests
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+
+      - name: Typecheck with mypy
+        run: mypy src/ragscore
 
       - name: Run unit and integration tests (offline mode, no API keys)
-        run: pytest -v --cov=ragscore
+        run: pytest -v --cov=ragscore --cov-report=term --cov-fail-under=80
 
-      - name: Run CLI end-to-end smoke check on sample dataset
+      - name: README quickstart smoke test
+        run: bash scripts/smoke_readme_quickstart.sh
+
+      - name: Verify package builds
         run: |
-          ragscore eval data/sample.jsonl --out /tmp/ragscore-ci-report
-          test -f /tmp/ragscore-ci-report/report.md
-          test -f /tmp/ragscore-ci-report/results.json
+          python -m pip install build
+          python -m build

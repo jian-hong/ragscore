@@ -25,6 +25,7 @@ htmlcov/
 # Generated local reports
 report/
 reports/
+benchmarks/.bench_out/
 
 # OS / editor files
 .DS_Store
