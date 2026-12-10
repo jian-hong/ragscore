@@ -226,3 +226,26 @@ def test_answer_relevancy_context_bridged_short_entity() -> None:
 
     assert relevant_short >= 0.70
     assert wrong_short == 0.0
+
+
+def test_comma_grouped_numbers_percentages_and_initials_handling() -> None:
+    contexts = [
+        "1. J. R. R. Tolkien published The Hobbit with 1,000 copies sold and 50% reserved."
+    ]
+    score, verdicts = score_faithfulness(
+        "1. J. R. R. Tolkien published The Hobbit with 1000 copies sold and 50% reserved.",
+        contexts,
+    )
+    assert score == 1.0
+    assert len(verdicts) == 1
+    assert verdicts[0].supported is True
+
+
+def test_unrelated_second_sentence_negation_and_empty_claim_tokens() -> None:
+    contexts = ["Paris is the capital of France. Paris is not the capital of Italy."]
+    verdict = check_claim_against_contexts("Paris is the capital of France", contexts)
+    assert verdict.supported is True
+
+    no_content = check_claim_against_contexts("No.", contexts)
+    assert no_content.supported is False
+    assert score_context_recall(contexts, "No.") is None

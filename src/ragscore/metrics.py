@@ -67,11 +67,11 @@ def check_claim_against_contexts(
     if not claim_toks:
         return ClaimVerdict(
             claim=claim,
-            supported=True,
-            score=1.0,
-            best_context_index=0,
-            evidence_span=contexts[0][:200],
-            reason="Trivial non-factual clause.",
+            supported=False,
+            score=0.0,
+            best_context_index=None,
+            evidence_span=None,
+            reason="No verifiable factual tokens in claim.",
         )
 
     claim_bigrams = token_bigrams(claim_tok_list)
@@ -103,7 +103,7 @@ def check_claim_against_contexts(
         combined = min(1.0, 0.85 * tok_cov + 0.15 * bigram_cov)
 
         ev_sent, _ = _best_evidence_sentence(claim_toks, ctx)
-        flip = has_negation_flip(claim, ev_sent) or has_negation_flip(claim, ctx)
+        flip = has_negation_flip(claim, ev_sent)
 
         if combined > best_raw_overlap or (combined == best_raw_overlap and not flip and best_flip):
             best_raw_overlap = combined
@@ -150,6 +150,16 @@ def check_claim_against_contexts(
 
     final_score = round(raw_score, 4)
     supported = final_score >= support_threshold
+    synthesized = union_overlap > best_raw_overlap and best_raw_overlap < support_threshold
+    if supported and synthesized:
+        return ClaimVerdict(
+            claim=claim,
+            supported=True,
+            score=final_score,
+            best_context_index=None,
+            evidence_span=None,
+            reason=f"Supported across multiple contexts (combined overlap={final_score:.2f}).",
+        )
     if supported:
         reason = f"Supported by context[{best_idx}] (overlap={final_score:.2f})."
     else:
@@ -271,12 +281,13 @@ def score_context_precision(
             chunk_score = full_cov
 
         # Also credit chunks that strongly support at least one atomic reference claim
+        claim_bar = max(0.5, relevance_threshold)
         claim_hit = False
         for rc in ref_claims:
             rc_toks = set(content_tokens(rc, drop_question_words=True))
             rc_novel = rc_toks - q_toks
             target = rc_novel if rc_novel else rc_toks
-            if target and (len(target & ctx_toks) / len(target)) >= 0.5:
+            if target and (len(target & ctx_toks) / len(target)) >= claim_bar:
                 claim_hit = True
                 break
 
@@ -308,7 +319,7 @@ def score_context_recall(
 
     gold_toks = set(content_tokens(gold))
     if not gold_toks:
-        return 1.0
+        return None
 
     ctx_vocab: set[str] = set()
     ctx_nums: set[str] = set()

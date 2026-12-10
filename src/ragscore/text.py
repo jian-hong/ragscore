@@ -187,6 +187,7 @@ NEGATION_TOKENS: frozenset[str] = frozenset(
         "without",
         "cannot",
         "cant",
+        "couldnt",
         "dont",
         "doesnt",
         "didnt",
@@ -195,6 +196,9 @@ NEGATION_TOKENS: frozenset[str] = frozenset(
         "wasnt",
         "werent",
         "wont",
+        "wouldnt",
+        "shouldnt",
+        "mustnt",
         "hasnt",
         "havent",
         "hadnt",
@@ -257,10 +261,12 @@ _ABBREV_RE = re.compile(
     r"\b(Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|Fig|No|Vol|approx|ca|U\.S|U\.K)\.",
     re.IGNORECASE,
 )
+_INITIAL_RE = re.compile(r"\b([A-Z])\.(?=\s+[A-Z])")
+_LIST_MARKER_RE = re.compile(r"(?:^|(?<=\n))(\s*\d+)\.(?=\s)")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 _COMPOUND_CLAUSE_RE = re.compile(r"\s*;\s*|\s*,\s+(?:and|but|while|whereas)\s+", re.IGNORECASE)
-_RAW_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:[.'/-][A-Za-z0-9]+)*%?")
-_NUMBER_RE = re.compile(r"\b\d+(?:,\d{3})*(?:\.\d+)?%?\b")
+_RAW_TOKEN_RE = re.compile(r"\d+(?:,\d{3})+(?:\.\d+)?%?|[A-Za-z0-9]+(?:[.'/-][A-Za-z0-9]+)*%?")
+_NUMBER_RE = re.compile(r"\b\d+(?:,\d{3})*(?:\.\d+)?(?:%|(?=\b))")
 _CLAUSE_BOUNDARY_RE = re.compile(r"[,;:.!?()]")
 
 
@@ -354,10 +360,14 @@ def split_sentences(text: str) -> list[str]:
     if not cleaned:
         return []
     protected = _ABBREV_RE.sub(lambda m: m.group(0)[:-1] + "<DOT>", cleaned)
+    protected = _INITIAL_RE.sub(r"\1<DOT>", protected)
+    protected = _LIST_MARKER_RE.sub(r"\1<LISTDOT>", protected)
     parts = _SENTENCE_SPLIT_RE.split(protected)
     sentences: list[str] = []
     for part in parts:
         restored = part.replace("<DOT>", ".").strip()
+        restored = re.sub(r"^\s*\d+<LISTDOT>\s*", "", restored)
+        restored = restored.replace("<LISTDOT>", ".").strip()
         restored = re.sub(r"^[-*•]\s+", "", restored).strip()
         if restored:
             sentences.append(restored)
@@ -418,9 +428,9 @@ def has_negation_flip(claim: str, evidence: str) -> bool:
     ev_neg = negated_scope_tokens(evidence)
 
     # Evidence negates a predicate that the claim asserts positively
-    if (ev_neg & claim_toks) and not (claim_neg & ev_neg):
+    if (ev_neg - claim_neg) & claim_toks:
         return True
     # Claim negates a predicate that the evidence asserts positively
-    if (claim_neg & ev_toks) and not (claim_neg & ev_neg):
+    if (claim_neg - ev_neg) & ev_toks:
         return True
     return False

@@ -42,7 +42,10 @@ def load_samples(source: str | Path | Iterable[Mapping[str, Any]] | Any) -> list
             return _parse_records(hf_ds, str(path))
 
         suffix = path.suffix.lower()
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"Dataset file {path} is not valid UTF-8: {exc}") from exc
         if suffix == ".jsonl":
             rows: list[dict[str, Any]] = []
             for line_no, raw_line in enumerate(text.splitlines(), start=1):

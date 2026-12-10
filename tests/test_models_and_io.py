@@ -85,6 +85,13 @@ def test_load_samples_malformed_jsonl_reports_line_number(tmp_path: Path) -> Non
         load_samples(bad_file)
 
 
+def test_load_samples_non_utf8_raises_value_error(tmp_path: Path) -> None:
+    bad_bytes = tmp_path / "latin1.jsonl"
+    bad_bytes.write_bytes(b"\xff\xfe\x00\x00")
+    with pytest.raises(ValueError, match="UTF-8"):
+        load_samples(bad_bytes)
+
+
 def test_sample_dataset_has_20_valid_public_pairs() -> None:
     sample_path = REPO_ROOT / "data" / "sample.jsonl"
     samples = load_samples(sample_path)
