@@ -2,6 +2,10 @@
 
 Planned post-MVP enhancements for `ragscore`, organized by theme.
 
+Pick items labeled [`good first issue`](https://github.com/jian-hong/ragscore/labels/good%20first%20issue)
+or [`help wanted`](https://github.com/jian-hong/ragscore/labels/help%20wanted) on GitHub when you want a starter task.
+Open a draft issue if an item below is not filed yet.
+
 ## Benchmarks and Adapters
 
 1. **HotpotQA and public RAG benchmark adapter** - built-in loaders and schema mappers for HotpotQA and standard open RAG evaluation splits.

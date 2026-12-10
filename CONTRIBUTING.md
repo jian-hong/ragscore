@@ -36,4 +36,10 @@ ragscore eval data/sample.jsonl --out report/
 
 ## Picking Up Backlog Work
 
-Check [ROADMAP.md](ROADMAP.md) and open issues labeled `enhancement` for self-contained features ready for implementation. Open a pull request against `main` with a clear summary of changes and test output.
+Check [ROADMAP.md](ROADMAP.md) and GitHub labels:
+
+- [`good first issue`](https://github.com/jian-hong/ragscore/labels/good%20first%20issue) for small starter tasks
+- [`help wanted`](https://github.com/jian-hong/ragscore/labels/help%20wanted) for larger features
+- `enhancement` for roadmap items
+
+Open a pull request against `main` with a clear summary of changes and test output.

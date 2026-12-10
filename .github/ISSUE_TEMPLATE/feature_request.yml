@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose a metric, adapter, or reporting improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What RAG evaluation pain are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: checkboxes
+    id: offline_feasible
+    attributes:
+      label: Constraints
+      options:
+        - label: Should work in offline / no-API-key CI mode
+        - label: I can help implement this

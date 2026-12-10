@@ -1,121 +1,132 @@
 # ragscore
 
-[![CI](https://github.com/jian-hong/ragscore/actions/workflows/ci.yml/badge.svg)](https://github.com/jian-hong/ragscore/actions/workflows/ci.yml)
-
 A RAG evaluation kit: faithfulness, context precision/recall and groundedness, with a one-command report.
 
-`ragscore` scores Retrieval-Augmented Generation (RAG) outputs offline in milliseconds using claim-level lexical verification, numeric/polarity contradiction checks, and abstain-aware grounding, with an optional OpenAI-compatible LLM judge behind a flag.
+![ragscore terminal demo](assets/demo.gif)
 
-## Features
+[![CI](https://github.com/jian-hong/ragscore/actions/workflows/ci.yml/badge.svg)](https://github.com/jian-hong/ragscore/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 
-- **Five RAG metrics out of the box:** faithfulness (atomic claim check), groundedness, rank-aware context precision, context recall, and answer relevancy.
-- **Abstain and evidence aware:** distinguishes faithful refusals when retrieved context lacks evidence from unsupported hallucinations.
-- **Zero-cost offline mode by default:** deterministic token-overlap and NLI heuristics run on CPU with no API keys and no GPU required in CI.
-- **Optional LLM judge:** pass `--llm-judge` to score faithfulness and answer relevancy against any OpenAI-compatible chat completions endpoint.
-- **One-command report:** generates `report.md` (with failing claims highlighted inline) and machine-readable `results.json`.
+## Why
 
-## Install
+Retrieval-Augmented Generation pipelines fail in different ways: wrong chunks, unsupported answers, or confident hallucinations.
+`ragscore` scores those failure modes with claim-level checks and rank-aware retrieval metrics, without requiring a GPU or paid API by default.
+You get a Markdown report and JSON artifacts suitable for CI gates and human review in one command.
 
-Requires Python 3.11+.
+## 60-second quickstart
+
+Copy-paste from a fresh clone (CI runs the same eval step via `scripts/smoke_readme_quickstart.sh`):
 
 ```bash
 git clone https://github.com/jian-hong/ragscore.git
 cd ragscore
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -e .
-```
-
-For local development (pytest + ruff):
-
-```bash
-pip install -e ".[dev]"
-```
-
-## Quickstart
-
-### 1. Run the CLI on the 20-pair public sample dataset
-
-```bash
 ragscore eval data/sample.jsonl --out report/
 ```
 
-Enforce a minimum ship bar in CI (exits with code `2` if aggregate score drops below `0.80`):
+Open `report/report.md` for per-sample scores and highlighted unsupported claims. Optional ship gate:
 
 ```bash
 ragscore eval data/sample.jsonl --out report/ --fail-under 0.80
 ```
 
-Enable the optional OpenAI-compatible LLM judge:
+Export failed claims for labeling:
 
 ```bash
-export RAGSCORE_API_KEY="your-api-key"
-ragscore eval data/sample.jsonl --out report/ --llm-judge --llm-model gpt-4o-mini
+ragscore eval data/sample.jsonl --out report/ --export-failures report/failures.csv
 ```
 
-### 2. Python API
+## Features
 
-```python
-from ragscore import evaluate_dataset, load_samples, render_markdown_report
+- **Five RAG metrics:** faithfulness, groundedness, context precision, context recall, and answer relevancy.
+- **Offline by default:** deterministic lexical checks on CPU; no API keys in CI or quickstart.
+- **Optional LLM judge:** `--llm-judge` for OpenAI-compatible endpoints when you opt in.
+- **Reports and exports:** `report.md`, `results.json`, and `--export-failures` CSV.
+- **Python API and loaders:** JSONL, JSON, HuggingFace datasets on disk, and `datasets.Dataset` objects.
 
-samples = load_samples("data/sample.jsonl")
-report = evaluate_dataset(samples, dataset_source="data/sample.jsonl")
+## Architecture
 
-print(report.aggregate.model_dump())
-print(render_markdown_report(report))
+```mermaid
+flowchart LR
+  subgraph inputs
+    DS[(JSONL / JSON / HF dataset)]
+  end
+  subgraph core
+    LOAD[load_samples]
+    EVAL[evaluate_dataset]
+    MET[metrics.py claim + rank checks]
+    JUDGE[judge.py optional LLM]
+  end
+  subgraph outputs
+    MD[report.md]
+    JSON[results.json]
+    CSV[failures.csv optional]
+  end
+  DS --> LOAD --> EVAL
+  EVAL --> MET
+  EVAL -.->|when --llm-judge| JUDGE
+  EVAL --> MD
+  EVAL --> JSON
+  EVAL --> CSV
 ```
 
-`load_samples` accepts `.jsonl` files, `.json` files, Python iterables of dicts, and HuggingFace `datasets.Dataset` objects.
+## Benchmarks
 
-## Demo
-
-![ragscore demo](assets/demo.gif)
-
-### Reproduce locally
-
-1. Run `ragscore eval data/sample.jsonl --out report/` from the repository root.
-2. Open `report/report.md` to inspect aggregate metrics, per-sample scores, and the `## Failing Claims` section where hallucinated clauses and polarity contradictions are wrapped in `**[UNSUPPORTED: ...]**` with diagnostic reasons.
-3. Inspect `report/results.json` for structured per-claim verdicts and context indices.
-
-### Interactive Notebook
-
-- Run the interactive walkthrough in Google Colab: [Open `notebooks/ragscore_colab_demo.ipynb` in Colab](https://colab.research.google.com/github/jian-hong/ragscore/blob/main/notebooks/ragscore_colab_demo.ipynb)
-
-## Dataset Format
-
-Each JSONL record provides `question`, `contexts` (ordered from top-ranked chunk to lowest-ranked chunk), `answer`, and an optional `gold` reference answer (`id` is also optional):
-
-```json
-{
-  "id": "qa-01",
-  "question": "Who created Python and in what year was version 0.9.0 released?",
-  "contexts": [
-    "Python was conceived by Guido van Rossum at CWI and version 0.9.0 was released in February 1991."
-  ],
-  "answer": "Guido van Rossum created Python at CWI, and version 0.9.0 was released in February 1991.",
-  "gold": "Guido van Rossum created Python and released version 0.9.0 in February 1991."
-}
-```
-
-When `gold` is omitted (for example when scoring unlabeled production traffic), `context_recall` is reported as `null` (`N/A` in Markdown) while `faithfulness`, `groundedness`, `context_precision`, and `answer_relevancy` are still computed.
-
-## Metrics Overview
-
-| Metric | Range | What it checks |
-| :--- | :--- | :--- |
-| `faithfulness` | `0.0 - 1.0` | Fraction of atomic factual claims in `answer` supported by `contexts` (penalizes fabricated numbers and negation flips; rewards clean abstentions). |
-| `groundedness` | `0.0 - 1.0` | Continuous evidence density combining content-token grounding in `contexts` with mean claim support. |
-| `context_precision` | `0.0 - 1.0` | Rank-weighted Average Precision measuring whether relevant chunks appear ahead of distractors in `contexts`. |
-| `context_recall` | `0.0 - 1.0` or `N/A` | Coverage of `gold` claims and key terms across retrieved `contexts` (requires `gold`). |
-| `answer_relevancy` | `0.0 - 1.0` | Topical and question-intent alignment between `question` and `answer` (penalizes off-topic text and question parroting). |
-
-## Development
+Measured on the committed public sample set (`data/sample.jsonl`, 20 records). Reproduce:
 
 ```bash
-ruff check src tests
-pytest -v --cov=ragscore
+pip install -e ".[dev]"
+python benchmarks/run_offline_eval_benchmark.py
+python benchmarks/run_test_metrics.py
+python benchmarks/render_metric_chart.py
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [ROADMAP.md](ROADMAP.md) for planned features.
+Raw results: [`benchmarks/results/offline_eval_sample.json`](benchmarks/results/offline_eval_sample.json) and [`benchmarks/results/test_metrics.json`](benchmarks/results/test_metrics.json).
+
+| Metric | Score | Source field |
+| :--- | ---: | :--- |
+| Offline eval wall time | 0.1538 s | `timing.wall_seconds` in `offline_eval_sample.json` |
+| Per-sample eval time | 0.0077 s | `timing.seconds_per_sample` |
+| Faithfulness (aggregate) | 0.8333 | `aggregate_scores.faithfulness` |
+| Groundedness | 0.7581 | `aggregate_scores.groundedness` |
+| Context precision | 0.8750 | `aggregate_scores.context_precision` |
+| Context recall | 0.8676 | `aggregate_scores.context_recall` |
+| Answer relevancy | 0.8156 | `aggregate_scores.answer_relevancy` |
+| Overall RAGScore | 0.8299 | `aggregate_scores.overall` |
+| Unit tests collected | 36 | `tests_collected` in `test_metrics.json` |
+| Line coverage on `src/ragscore` | 92% | `coverage_percent` in `test_metrics.json` |
+
+Runner note (offline eval): Linux x86_64, Python 3.12.3, recorded `2026-12-10` UTC per the JSON files.
+
+![Offline aggregate metrics](docs/images/offline_eval_metrics.png)
+
+## How ragscore compares
+
+| | **ragscore** | **RAGAS** | **DeepEval** |
+| :--- | :--- | :--- | :--- |
+| Default offline CI | Yes, no keys | Often needs LLM/embeddings for core metrics | Often needs LLM for core metrics |
+| Claim-level faithfulness | Lexical + optional LLM judge | LLM-centric metrics | LLM-centric metrics |
+| Context precision (rank-aware) | Built-in AP-style score | Supported in ecosystem | Supported via test cases |
+| One-command Markdown report | `ragscore eval` | Framework-specific runners | Pytest-style tests |
+| Scope | Focused RAG metric kit | Broader RAG eval framework | General LLM eval framework |
+
+RAGAS and DeepEval are strong when you already run LLM judges at scale; `ragscore` optimizes for fast, key-free regression checks and readable failure reports.
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) and [open issues](https://github.com/jian-hong/ragscore/issues). Look for [`good first issue`](https://github.com/jian-hong/ragscore/labels/good%20first%20issue) and [`help wanted`](https://github.com/jian-hong/ragscore/labels/help%20wanted) labels.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md). New contributors: pick a [`good first issue`](https://github.com/jian-hong/ragscore/labels/good%20first%20issue) or propose a small metric fix with tests.
+
+## Author
+
+Jian Hong (Gerald) Oo
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

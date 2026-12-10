@@ -1,0 +1,11 @@
+{
+  "benchmark": "pytest_coverage",
+  "command": "/workspace/.venv/bin/python -m pytest --cov=ragscore --cov-report=term -q",
+  "recorded_at_utc": "2026-12-10T08:40:52Z",
+  "runner": {
+    "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "python_version": "3.12.3"
+  },
+  "tests_collected": 36,
+  "coverage_percent": 92.0
+}
