@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ragscore"
+version = "0.1.0"
+description = "A RAG evaluation kit: faithfulness, context precision/recall and groundedness, with a one-command report."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [
+  { name = "Jian Hong (Gerald) Oo", email = "112492415+jian-hong@users.noreply.github.com" },
+]
+keywords = ["rag", "evaluation", "faithfulness", "groundedness", "nlp", "llm"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "pydantic>=2.6,<3.0",
+  "datasets>=2.18,<5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "build>=1.2",
+  "matplotlib>=3.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/jian-hong/ragscore"
+Repository = "https://github.com/jian-hong/ragscore"
+Issues = "https://github.com/jian-hong/ragscore/issues"
+
+[project.scripts]
+ragscore = "ragscore.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["ragscore"]
+mypy_path = "src"
+warn_return_any = true
+warn_unused_configs = true
+check_untyped_defs = true
+no_implicit_optional = true

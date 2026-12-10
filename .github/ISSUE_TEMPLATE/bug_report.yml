@@ -1,0 +1,37 @@
+name: Bug report
+description: Report incorrect metrics, CLI failures, or documentation errors
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve ragscore. Please include a minimal JSONL sample when possible.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Steps to reproduce and expected vs actual behavior.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ragscore version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.0"
+    validations:
+      required: true
+  - type: checkboxes
+    id: offline
+    attributes:
+      label: Environment
+      options:
+        - label: Offline mode only (no API keys)
+          required: true

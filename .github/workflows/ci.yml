@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint, typecheck, test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install ragscore and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+
+      - name: Typecheck with mypy
+        run: mypy src/ragscore
+
+      - name: Run unit and integration tests (offline mode, no API keys)
+        run: pytest -v --cov=ragscore --cov-report=term --cov-fail-under=80
+
+      - name: README quickstart smoke test
+        run: bash scripts/smoke_readme_quickstart.sh
+
+      - name: Verify package builds
+        run: |
+          python -m pip install build
+          python -m build
