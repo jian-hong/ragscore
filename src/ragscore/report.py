@@ -23,16 +23,18 @@ def _escape_table_cell(text: str, max_len: int = 56) -> str:
 def highlight_failing_claims(answer: str, result: SampleResult) -> str:
     """Annotate unsupported claim spans directly inside the answer text."""
     highlighted = answer
+    seen_claims: set[str] = set()
     for verdict in result.failing_claims:
+        normalized = verdict.claim.strip().lower()
+        if not normalized or normalized in seen_claims:
+            continue
+        seen_claims.add(normalized)
         pattern = re.compile(re.escape(verdict.claim), re.IGNORECASE)
         if pattern.search(highlighted):
             highlighted = pattern.sub(
                 lambda m: f"**[UNSUPPORTED: {m.group(0)}]**",
                 highlighted,
-                count=1,
             )
-        else:
-            highlighted = f"{highlighted} **[UNSUPPORTED: {verdict.claim}]**"
     return highlighted
 
 
@@ -90,7 +92,8 @@ def render_markdown_report(report: EvalReport) -> str:
             lines.append(f"### [{res.sample_id}] {res.sample.question}")
             lines.append("")
             lines.append("**Answer with failing claims highlighted:**")
-            lines.append(f"> {highlight_failing_claims(res.sample.answer, res)}")
+            for quote_line in highlight_failing_claims(res.sample.answer, res).splitlines():
+                lines.append(f"> {quote_line}" if quote_line.strip() else ">")
             lines.append("")
             lines.append("**Claim diagnostics:**")
             for verdict in res.failing_claims:

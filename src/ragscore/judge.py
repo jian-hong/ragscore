@@ -53,6 +53,13 @@ def _default_transport(
         raise RuntimeError(f"LLM judge connection failed: {exc.reason}") from exc
 
 
+def _safe_float(value: Any, default: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _extract_json_object(content: str) -> dict[str, Any]:
     stripped = content.strip()
     fenced = _JSON_BLOCK_RE.search(stripped)
@@ -154,7 +161,8 @@ class OpenAICompatibleJudge:
         )
 
         data = self._complete_json(system_prompt, user_prompt)
-        raw_verdicts = data.get("verdicts", [])
+        raw_list = data.get("verdicts")
+        raw_verdicts = raw_list if isinstance(raw_list, list) else []
         verdicts: list[ClaimVerdict] = []
         for idx, claim in enumerate(claims):
             item = (
@@ -163,11 +171,15 @@ class OpenAICompatibleJudge:
                 else {}
             )
             supported = bool(item.get("supported", False))
-            raw_score = float(item.get("score", 1.0 if supported else 0.0))
+            raw_score = _safe_float(item.get("score"), 1.0 if supported else 0.0)
             bounded_score = round(min(1.0, max(0.0, raw_score)), 4)
             ctx_idx = item.get("best_context_index")
             valid_idx = (
-                ctx_idx if isinstance(ctx_idx, int) and 0 <= ctx_idx < len(contexts) else None
+                ctx_idx
+                if isinstance(ctx_idx, int)
+                and not isinstance(ctx_idx, bool)
+                and 0 <= ctx_idx < len(contexts)
+                else None
             )
             default_reason = "Supported by context." if supported else "Unsupported by context."
             reason = str(item.get("reason") or default_reason)
@@ -191,5 +203,5 @@ class OpenAICompatibleJudge:
         )
         user_prompt = f"Question:\n{question}\n\nAnswer:\n{answer}"
         data = self._complete_json(system_prompt, user_prompt)
-        raw_score = float(data.get("score", 0.0))
+        raw_score = _safe_float(data.get("score"), 0.0)
         return round(min(1.0, max(0.0, raw_score)), 4)

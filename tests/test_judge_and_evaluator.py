@@ -98,3 +98,24 @@ def test_evaluate_sample_without_gold_computes_remaining_metrics() -> None:
     assert result.scores.faithfulness == 1.0
     assert result.scores.overall > 0.80
     assert result.passed is True
+
+
+def test_llm_judge_coerces_non_list_verdicts_and_bad_scores() -> None:
+    def malformed_transport(
+        url: str,
+        payload: dict[str, Any],
+        headers: dict[str, str],
+        timeout: float,
+    ) -> dict[str, Any]:
+        content = json.dumps({"verdicts": {"unexpected": "dict"}, "score": "not-a-float"})
+        return {"choices": [{"message": {"content": content}}]}
+
+    judge = OpenAICompatibleJudge(
+        api_key="test-placeholder-token",
+        transport=malformed_transport,
+    )
+    verdicts = judge.judge_claims("Q?", ["Some context."], ["Unverified claim"])
+    assert len(verdicts) == 1
+    assert verdicts[0].supported is False
+    assert verdicts[0].score == 0.0
+    assert judge.judge_answer_relevancy("Q?", "Answer") == 0.0

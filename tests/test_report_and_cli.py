@@ -88,6 +88,36 @@ def test_cli_missing_file_and_invalid_threshold_errors(tmp_path: Path) -> None:
     assert bad_thresh_code == 2
 
 
+def test_cli_unwritable_out_path_returns_error_code(tmp_path: Path) -> None:
+    blocker_file = tmp_path / "regular_file"
+    blocker_file.write_text("not a directory", encoding="utf-8")
+    code = main(
+        [
+            "eval",
+            str(REPO_ROOT / "data" / "sample.jsonl"),
+            "--out",
+            str(blocker_file / "nested"),
+        ]
+    )
+    assert code == 1
+
+
+def test_multiline_answer_blockquote_and_repeated_claim_highlighting() -> None:
+    sample = EvalSample(
+        id="multi-1",
+        question="When did Apollo 11 land?",
+        contexts=["Apollo 11 landed on July 20, 1969."],
+        answer=(
+            "Apollo 11 landed on July 20, 1969.\n"
+            "Mars base Alpha opened in 1972. Mars base Alpha opened in 1972."
+        ),
+    )
+    report = evaluate_dataset([sample], dataset_source="multiline")
+    md = render_markdown_report(report)
+    assert "> Apollo 11 landed on July 20, 1969." in md
+    assert md.count("**[UNSUPPORTED: Mars base Alpha opened in 1972]**") == 2
+
+
 def test_docs_have_no_em_dashes() -> None:
     for doc_name in ("README.md", "CONTRIBUTING.md", "ROADMAP.md"):
         doc_path = REPO_ROOT / doc_name

@@ -132,7 +132,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 judge=judge,
             )
             md_path, json_path = write_report(report, args.out)
-        except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
